@@ -1,0 +1,39 @@
+# Python 运行时与依赖（绝对不要传，几百 MB）
+python/
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# 打包产物
+dist/
+build/
+*.spec
+播放器App v*/
+
+# WebView 缓存
+.webview/
+EBWebView/
+
+# 安装包与安装目录残留
+installer/*.exe
+installer/Output/
+*.e32.tmp
+
+# 下载/抓取产生的临时文件
+downloads/
+musicdl_outputs/
+tmp/
+
+# 老的开发草稿
+patch_*.py
+test_foreign.py
+kgtest.py
+
+# 系统与编辑器
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.log

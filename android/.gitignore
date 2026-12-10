@@ -1,0 +1,33 @@
+# 构建工具链（JDK / SDK 体积巨大，绝对不要传）
+jdk/
+jdk_tmp/
+sdk/
+sdk_tmp/
+*.zip
+
+# 签名密钥（传了别人就能伪造你的更新包）
+*.jks
+*.keystore
+*.ks
+
+# 构建产物
+out/
+out2/
+apksrc/
+*.apk
+*.aab
+*.dex
+
+# 临时文件
+tmp/
+chk/
+__pycache__/
+*.pyc
+*.log
+
+# 系统与编辑器
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>声屿 · Sound Isle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;450;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="grain"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" id="brandMark">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <div class="brand-text">
+      <h1>声屿</h1>
+      <p>Sound Isle · by bubu6434</p>
+    </div>
+  </div>
+
+  <button class="home-btn" id="homeBtn" title="回到主页">
+    <svg viewBox="0 0 24 24" width="15" height="15"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+    <span>主页</span>
+  </button>
+
+  <button class="home-btn fav-btn" id="favBtn" title="我喜欢">
+    <svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 20s-7-4.6-7-9.3A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.7C19 15.4 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+    <span>我喜欢</span>
+  </button>
+
+  <div class="theme-wrap">
+    <button class="theme-btn" id="themeBtn" title="切换外观" aria-label="切换外观"></button>
+    <div class="theme-menu" id="themeMenu" hidden>
+      <button type="button" data-mode="dark">深色</button>
+      <button type="button" data-mode="light">浅色</button>
+      <button type="button" data-mode="system" id="themeSysOpt">跟随系统</button>
+    </div>
+  </div>
+
+  <form class="search" id="searchForm" autocomplete="off">
+    <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><line x1="16.5" y1="16.5" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <input id="searchInput" type="text" placeholder="搜索歌曲、艺人…" spellcheck="false">
+    <button type="submit" id="searchBtn">搜索</button>
+  </form>
+</header>
+
+<div class="sourcebar">
+  <span class="sourcebar-label" id="srcLabel">音乐源</span>
+  <div class="chips" id="chips"></div>
+</div>
+
+<main class="results-wrap">
+  <section class="home" id="homeView">
+    <div class="home-head">
+      <div class="home-title">
+        <h2>猜你想听</h2>
+        <p>不用搜索，点开就放</p>
+      </div>
+      <div class="home-actions">
+        <div class="seg" id="tasteSeg">
+          <button type="button" data-foreign="1" class="on">含外文</button>
+          <button type="button" data-foreign="0">只看华语</button>
+        </div>
+        <button class="ghost-btn" id="luckyBtn">随便听听</button>
+        <button class="ghost-btn" id="refreshBtn">换一批推荐</button>
+      </div>
+    </div>
+    <div class="rec-grid" id="recGrid"></div>
+
+    <div class="home-head sub">
+      <div class="home-title">
+        <h2>歌手歌单</h2>
+        <p>点一张，整页都是他的歌</p>
+      </div>
+      <div class="home-actions">
+        <button class="ghost-btn" id="plRefresh">换一批歌手</button>
+      </div>
+    </div>
+    <div class="pl-grid" id="plGrid"></div>
+  </section>
+
+  <section class="search-view" id="searchView" hidden>
+    <div class="search-head">
+      <button class="back-btn" id="backBtn" title="返回推荐">
+        <svg viewBox="0 0 24 24" width="17" height="17"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>返回</span>
+      </button>
+      <div class="search-info">
+        <div class="search-kw" id="searchKw">搜索结果</div>
+        <div class="search-sub" id="searchSub"></div>
+      </div>
+      <div class="src-filter" id="srcFilter"></div>
+    </div>
+
+    <div class="results-head" id="resultsHead" hidden>
+      <span class="col col-cover"></span>
+      <span class="col col-title">曲目</span>
+      <span class="col col-album">专辑</span>
+      <span class="col col-dur">时长</span>
+      <span class="col col-size">大小</span>
+      <span class="col col-src">来源</span>
+      <span class="col col-act"></span>
+    </div>
+    <ul class="results" id="results"></ul>
+
+    <div class="placeholder" id="placeholder" hidden>
+      <div class="placeholder-viz">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <h2>从一句歌词开始</h2>
+      <p>输入关键词，结果会随搜索逐条浮现 —— 不必等待整页加载。</p>
+    </div>
+  </section>
+
+  <section class="search-view fav-view" id="favView" hidden>
+    <div class="search-head">
+      <button class="back-btn" id="favBack" title="返回主页">
+        <svg viewBox="0 0 24 24" width="17" height="17"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>返回</span>
+      </button>
+      <div class="search-info">
+        <div class="search-kw">我喜欢<span class="fav-count" id="favCount"></span></div>
+        <div class="search-sub">点歌右边的 ♡ 收藏，换源也能找回来</div>
+      </div>
+      <div class="fav-actions">
+        <button class="ghost-btn" id="favAddAll">全部加入播放列表</button>
+      </div>
+    </div>
+    <div class="rec-grid fav-grid" id="favGrid"></div>
+  </section>
+</main>
+
+<!-- 播放列表面板（点播放条右侧列表按钮唤出） -->
+<aside class="queue-sheet" id="queueSheet" hidden>
+  <div class="fs-head">
+    <span>播放列表<span class="q-count" id="qCount"></span></span>
+    <button id="qClose" aria-label="关闭播放列表">×</button>
+  </div>
+  <div class="fs-body">
+    <ul class="q-list" id="qList"></ul>
+  </div>
+</aside>
+
+<!-- 歌词面板 -->
+<aside class="lyrics-panel" id="lyricsPanel">
+  <div class="lyrics-head">
+    <span>歌词</span>
+    <button id="lyricsClose" aria-label="关闭歌词">×</button>
+  </div>
+  <div class="lyrics-scroll" id="lyricsScroll"></div>
+</aside>
+
+<!-- Downloads drawer -->
+<aside class="dl-drawer" id="dlDrawer">
+  <div class="dl-head">
+    <span>下载</span>
+    <button id="dlClose" aria-label="关闭下载面板">×</button>
+  </div>
+  <ul class="dl-list" id="dlList"></ul>
+</aside>
+
+<!-- 关注面板（长按「发现」唤出，不做题目入口，仅本地保存） -->
+<aside class="fav-sheet" id="favSheet" hidden>
+  <div class="fs-head">
+    <span>我的关注</span>
+    <button id="fsClose" aria-label="关闭">×</button>
+  </div>
+  <div class="fs-body">
+    <div class="fs-sec">
+      <div class="fs-label">关注的歌手<span class="fs-tip">首页会多排他们的歌</span></div>
+      <div class="fs-chips" id="favChips"></div>
+      <form class="fs-add" id="favForm" autocomplete="off">
+        <input id="favInput" type="text" placeholder="输入歌手名，回车添加" spellcheck="false">
+        <button type="submit">添加</button>
+      </form>
+    </div>
+    <div class="fs-sec">
+      <div class="fs-label">关键词订阅<span class="fs-tip">点一下直接去搜</span></div>
+      <div class="fs-chips" id="kwChips"></div>
+      <form class="fs-add" id="kwForm" autocomplete="off">
+        <input id="kwInput" type="text" placeholder="输入关键词，回车添加" spellcheck="false">
+        <button type="submit">添加</button>
+      </form>
+    </div>
+  </div>
+</aside>
+
+<!-- 调试抽屉（长按左上角图标唤出，不放任何提示） -->
+<aside class="dbg-sheet" id="dbgSheet" hidden>
+  <div class="fs-head">
+    <span>调试</span>
+    <button id="dbgClose" aria-label="关闭">×</button>
+  </div>
+  <div class="fs-body">
+    <div class="fs-sec">
+      <div class="fs-label">关于<span class="fs-tip">作者与版本</span></div>
+      <div class="dbg-about">
+        <div class="dbg-about-row"><b>声屿</b> Sound Isle<span class="dbg-ver">v2.0.4</span></div>
+        <div class="dbg-about-row">作者　<b>bubu6434</b></div>
+        <div class="dbg-about-row dbg-dim">歌曲检索来自开源项目 musicdl（CharlesPikachu）</div>
+      </div>
+    </div>
+    <div class="fs-sec">
+      <div class="fs-label">媒体事件记录<span class="fs-tip">耳机按键排查用，最近 20 条</span></div>
+      <div class="mlog" id="mediaLog"></div>
+      <div class="fs-row">
+        <button type="button" class="fs-mini" id="mlogClear">清空</button>
+        <button type="button" class="fs-mini" id="aboutBtn">关于与免责</button>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- 免责声明（首次启动弹一次，不勾选） -->
+<div class="disclaim" id="disclaim" hidden>
+  <div class="dc-card">
+    <h2>免责声明</h2>
+    <p>本应用仅供个人学习与研究使用。音乐内容来自第三方公开接口，本应用不存储、不分发、不牟利，版权归原权利人所有。</p>
+    <p>请勿用于商业用途，下载内容请在 24 小时内删除。接口可用性、账号风险及相关法律责任由使用者自行承担。</p>
+    <p class="dc-dim">继续使用即表示已知悉以上内容。</p>
+    <p class="dc-dim dc-by">声屿 · Sound Isle　v2.0.4　作者 bubu6434</p>
+    <button id="dcOk">我知道了</button>
+  </div>
+</div>
+
+<!-- Now playing bar -->
+<footer class="player" id="player" data-empty="true">
+  <canvas class="viz-bg" id="vizBg" aria-hidden="true"></canvas>
+  <div class="np-meta">
+    <button class="np-cover" id="npCover" title="查看歌词" aria-label="查看歌词"><div class="np-cover-fallback">♪</div></button>
+    <button class="np-fav" id="npFav" title="喜欢" aria-label="喜欢"></button>
+    <div class="np-text">
+      <div class="np-title" id="npTitle">未在播放</div>
+      <div class="np-artist" id="npArtist">选择一首歌开始</div>
+    </div>
+    <div class="np-lyric" id="npLyric"><span class="np-lyric-in" id="npLyricIn"></span></div>
+    <button class="np-lyric-btn" id="queueBtn" title="播放列表" aria-label="播放列表">
+      <svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 6h12M4 12h12M4 18h8M19 12v7a2 2 0 1 1-2-2h2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <button class="np-lyric-btn mode-btn" id="modeBtn" title="顺序播放" aria-label="播放模式"></button>
+  </div>
+
+  <div class="np-center">
+    <div class="transport">
+      <button id="prevBtn" class="t-btn" aria-label="上一首"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 5v14M19 5L9 12l10 7z" fill="currentColor"/></svg></button>
+      <button id="playBtn" class="t-btn play" aria-label="播放/暂停">
+        <svg class="ic-play" viewBox="0 0 24 24" width="22" height="22"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+        <svg class="ic-pause" viewBox="0 0 24 24" width="22" height="22" style="display:none"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+      </button>
+      <button id="nextBtn" class="t-btn" aria-label="下一首"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M17 5v14M5 5l10 7L5 19z" fill="currentColor"/></svg></button>
+    </div>
+    <div class="seek">
+      <span class="time" id="curTime">0:00</span>
+      <div class="seek-track" id="seekTrack"><div class="seek-fill" id="seekFill"></div><div class="seek-knob" id="seekKnob"></div></div>
+      <span class="time" id="durTime">0:00</span>
+    </div>
+  </div>
+
+  <div class="np-right">
+    <div class="np-tools">
+      <button class="np-lyric-btn" id="queueBtnR" title="播放列表" aria-label="播放列表">
+        <svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 6h12M4 12h12M4 18h8M19 12v7a2 2 0 1 1-2-2h2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <button class="np-lyric-btn mode-btn" id="modeBtnR" title="顺序播放" aria-label="播放模式"></button>
+    </div>
+    <div class="vol">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 9v6h4l5 5V4L8 9H4z" fill="currentColor"/></svg>
+      <div class="vol-track" id="volTrack"><div class="vol-fill" id="volFill"></div></div>
+    </div>
+  </div>
+</footer>
+
+<audio id="audio" crossorigin="anonymous"></audio>
+<div class="toast" id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

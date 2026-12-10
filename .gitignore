@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 构建产物
+dist/
+build/
+out/
+*.spec
+*.exe
+*.msi
+
+# 安卓产物与签名（千万别提交密钥）
+*.apk
+*.aab
+*.jks
+*.keystore
+jdk/
+sdk/
+build-tools/
+
+# 运行时数据
+.webview/
+*.log
+musicdl.log
+downloaded/
+
+# 系统
+.DS_Store
+Thumbs.db
+desktop.ini
