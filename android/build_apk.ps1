@@ -1,18 +1,11 @@
 # 重新打包 音乐播放器.apk（不走 Gradle）
-# 用法：先把下面 4 个路径改成你自己机器上的位置，再自己生成一份签名密钥（见 README）
 $ErrorActionPreference = 'Stop'
-$sdk  = "$env:USERPROFILE\android-build\sdk"
-$bt   = "$sdk\build-tools\34.0.0"
+$sdk = 'C:\android-build\sdk'
+$bt = "$sdk\build-tools\34.0.0"
 $plat = "$sdk\platforms\android-34\android.jar"
-$jdk  = "$env:USERPROFILE\android-build\jdk"
-$root = "$PSScriptRoot\src"
-$out  = "$PSScriptRoot\out"
-
-# 签名：口令不要写进代码，用环境变量传，或者第一次运行时手动输入
-$ks      = "$env:USERPROFILE\android-build\ks.jks"   # 你的密钥文件
-$ksAlias = 'soundtrack'                              # 你的 alias
-$ksPass  = $env:KS_PASS
-if (-not $ksPass) { $ksPass = Read-Host -AsSecureString '请输入签名口令' | ForEach-Object { [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($_)) } }
+$jdk = 'C:\android-build\jdk'
+$root = 'C:\android-build\src'
+$out = 'D:\声屿\输出\apk'
 
 $env:JAVA_HOME = $jdk
 $env:PATH = "$jdk\bin;$bt;$env:PATH"
@@ -53,8 +46,8 @@ Write-Host '[6/7] zipalign'
 if ($LASTEXITCODE -ne 0) { throw 'zipalign failed' }
 
 Write-Host '[7/7] apksigner'
-& "$bt\apksigner.bat" sign --ks "$ks" --ks-pass "pass:$ksPass" --key-pass "pass:$ksPass" `
-    --ks-key-alias $ksAlias --out "$out\音乐播放器.apk" "$out\aligned.apk"
+& "$bt\apksigner.bat" sign --ks 'C:\android-build\ks.jks' --ks-pass pass:android123 --key-pass pass:android123 `
+    --ks-key-alias soundtrack --out "$out\音乐播放器.apk" "$out\aligned.apk"
 if ($LASTEXITCODE -ne 0) { throw 'apksigner failed' }
 
 & "$bt\apksigner.bat" verify --print-certs "$out\音乐播放器.apk" | Select-Object -First 4

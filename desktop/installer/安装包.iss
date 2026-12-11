@@ -1,9 +1,9 @@
 ; 声屿 安装脚本（Inno Setup 6）——v2.0.4
 #define MyAppName "声屿"
-#define MyAppVersion "2.0.4"
+#define MyAppVersion "2.0.7"
 #define MyAppPublisher "Sound Isle"
-#define MyAppExeName "声屿 v2.0.4.exe"
-#define SrcDir "D:\声屿\输出\播放器App v2.0.4"
+#define MyAppExeName "声屿 v2.0.7.exe"
+#define SrcDir "D:\声屿\输出\播放器App v2.0.7"
 
 [Setup]
 AppId={{6C1F2A94-3D7B-4E58-9A21-5B8E7C0D4F13}
@@ -19,8 +19,8 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=D:\声屿\输出\安装包
-OutputBaseFilename=声屿 v2.0.4-安装包
-SetupIconFile={%USERPROFILE%}\musicdl-web\icon.ico
+OutputBaseFilename=声屿 v2.0.7-安装包
+SetupIconFile=C:\Users\MUYU\musicdl-web\icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/max
 SolidCompression=yes
@@ -33,14 +33,14 @@ RestartApplications=no
 UsePreviousAppDir=no
 
 [Languages]
-Name: "zh"; MessagesFile: "{%USERPROFILE%}\musicdl-web\installer\zh-cn.isl"
+Name: "zh"; MessagesFile: "C:\Users\MUYU\musicdl-web\installer\zh-cn.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务："; Flags: checkedonce
 
 [Files]
 Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{%USERPROFILE%}\musicdl-web\使用说明.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "C:\Users\MUYU\musicdl-web\使用说明.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName} {#MyAppVersion}"; Filename: "{app}\{#MyAppExeName}"

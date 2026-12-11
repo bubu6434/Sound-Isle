@@ -384,6 +384,20 @@ def _mix_foreign(items, n, quota):
 # 首页预热只用响应快的源；每轮再轮一个慢源，增加来源多样性
 PREWARM_SOURCES = ['MiguMusicClient', 'KuwoMusicClient']
 SLOW_SOURCES = ['QQMusicClient', 'NeteaseMusicClient', 'QianqianMusicClient']
+# 2.0.5：首屏不再等最慢的源。凑够 PREWARM_TARGET 首、或者到 PREWARM_DEADLINE 秒就收工；
+# 池子里已经有货时，一轮至少再补 PREWARM_FLOOR 首。
+PREWARM_TARGET = 12
+PREWARM_FLOOR = 6
+PREWARM_DEADLINE = 15
+FAST_TMO = 20            # 快源（咪咕/酷我）实测 10 秒左右，留一倍余量
+SLOW_TMO = 15            # 慢源（QQ/网易/千千）原来 55 秒，纯浪费时间，砍到 15
+
+# 2.0.6：首页推荐只要「能听的正式版本」。伴奏、纯音乐这类一律不进推荐池，
+# 但搜索接口不拦——想听伴奏去搜索照样能搜到。
+# 注意 has_lyric 对伴奏版本也返回 True，所以只能靠标题关键词判断。
+REC_BLOCK = ('伴奏', '纯音乐', '纯享', '钢琴版', '钢琴曲', '演奏版', '轻音乐',
+             '无人声', '消音', 'instrumental', 'karaoke', 'off vocal', 'backing track')
+PREWARM_WANT = 2         # 2.0.6：每位歌手只取 2 首（首页同一歌手最多 2 席），搜得更快
 HOME_CACHE = {'tracks': [], 'stamp': 0, 'warming': False, 'keys': set(), 'used': set(),
               'used_f': set()}
 HOME_LOCK = threading.Lock()
@@ -438,12 +452,52 @@ def search_once(keyword, source, want=5, timeout=30):
     return out[:want]
 
 
+def _rec_blocked(si):
+    '''2.0.6：判断这首歌该不该进首页推荐。带「伴奏 / 纯音乐」等字样的直接挡掉。'''
+    name = str(getattr(si, 'song_name', '') or '').lower()
+    for kw in REC_BLOCK:
+        if kw in name:
+            return True
+    return False
+
+
+def _commit_tracks(items):
+    '''2.0.5：拿到就写进推荐池，不再等整轮跑完。
+    谁先回来谁先上屏，慢源晚到只当后台补货。调用方不要持 HOME_LOCK（内部自己加锁）。'''
+    added = 0
+    with HOME_LOCK:
+        for si, src in items:
+            try:
+                if _rec_blocked(si):        # 2.0.6：伴奏 / 纯音乐不进推荐
+                    continue
+                key = _song_key(str(si.song_name), str(si.singers))
+                if key in HOME_CACHE['keys']:
+                    continue
+                HOME_CACHE['keys'].add(key)
+                token = REGISTRY.add(si, src)
+                HOME_CACHE['tracks'].append(_track_payload(si, token))
+                added += 1
+            except Exception:
+                continue
+        # 缓存过长时只丢最早的曲目（token 过期也不影响已播的）
+        if len(HOME_CACHE['tracks']) > HOME_CAP:
+            HOME_CACHE['tracks'] = HOME_CACHE['tracks'][-HOME_CAP:]
+        if added:
+            HOME_CACHE['stamp'] = time.time()
+    return added
+
+
 def prewarm_home(singers=3):
-    '''后台挑几个歌手跑一遍搜索，把结果塞进首页缓存。按牌堆顺序取歌手，尽量不重复。'''
+    '''后台挑几个歌手跑一遍搜索，把结果塞进首页缓存。按牌堆顺序取歌手，尽量不重复。
+    2.0.5：结果边到边写，凑够 PREWARM_TARGET 或到 PREWARM_DEADLINE 就收工，
+    慢源再也拖不住首屏。'''
     with HOME_LOCK:
         if HOME_CACHE['warming']:
             return
         HOME_CACHE['warming'] = True
+        start_len = len(HOME_CACHE['tracks'])
+    need = max(PREWARM_FLOOR, PREWARM_TARGET - start_len)
+    enough = threading.Event()
     try:
         with HOME_LOCK:
             used = HOME_CACHE['used']
@@ -472,14 +526,16 @@ def prewarm_home(singers=3):
         with HOME_LOCK:
             for name, _desc in picked:
                 HOME_CACHE['used'].add(name)
-        collected = []
-        lock = threading.Lock()
-
-        def work(name, src, tmo=30):
-            got = search_once(name, src, want=5, timeout=tmo)
-            if got:
-                with lock:
-                    collected.extend((g, src) for g in got)
+        def work(name, src, tmo=20):
+            got = search_once(name, src, want=PREWARM_WANT, timeout=tmo)
+            if not got:
+                return
+            # 2.0.5：拿到就写池子，谁先回来谁先上屏
+            if _commit_tracks([(g, src) for g in got]):
+                with HOME_LOCK:
+                    got_now = len(HOME_CACHE['tracks']) - start_len
+                if got_now >= need:
+                    enough.set()          # 够了，别等剩下那个慢的
 
         # 每轮留一个位置给「慢源」，让首页推荐不只来自咪咕/酷我
         with HOME_LOCK:
@@ -488,35 +544,22 @@ def prewarm_home(singers=3):
         plan = []
         for i, (name, _desc) in enumerate(picked):
             if i == 2:
-                plan.append((name, SLOW_SOURCES[slow_idx], 55))
+                plan.append((name, SLOW_SOURCES[slow_idx], SLOW_TMO))   # 2.0.5：55 秒 → 15 秒
             else:
-                plan.append((name, PREWARM_SOURCES[i % len(PREWARM_SOURCES)], 32))
+                plan.append((name, PREWARM_SOURCES[i % len(PREWARM_SOURCES)], FAST_TMO))
 
         threads = []
         for name, src, tmo in plan:
             t = threading.Thread(target=work, args=(name, src, tmo), daemon=True)
             t.start()
             threads.append(t)
-        for t in threads:
-            t.join(timeout=60)
-
-        added = 0
-        with HOME_LOCK:
-            for si, src in collected:
-                try:
-                    key = _song_key(str(si.song_name), str(si.singers))
-                    if key in HOME_CACHE['keys']:
-                        continue
-                    HOME_CACHE['keys'].add(key)
-                    token = REGISTRY.add(si, src)
-                    HOME_CACHE['tracks'].append(_track_payload(si, token))
-                    added += 1
-                except Exception:
-                    continue
-            # 缓存过长时只丢最早的曲目（token 过期也不影响已播的）
-            if len(HOME_CACHE['tracks']) > HOME_CAP:
-                HOME_CACHE['tracks'] = HOME_CACHE['tracks'][-HOME_CAP:]
-            HOME_CACHE['stamp'] = time.time()
+        # 2.0.5：只等到「够数」或「到点」，不再死等每一个线程
+        deadline = time.time() + PREWARM_DEADLINE
+        while time.time() < deadline and not enough.is_set():
+            if not any(t.is_alive() for t in threads):
+                break
+            time.sleep(0.1)
+        # 到点还没回来的线程继续在后台跑，结果回来照样补进池子（不影响已经上屏的）
     finally:
         with HOME_LOCK:
             HOME_CACHE['warming'] = False
@@ -1025,12 +1068,17 @@ def _start_home_worker():
     globals()['_HOME_WORKER_STARTED'] = True
 
     def _boot_warm():
-        # 启动先连跑 3 轮，把首页推荐铺满
-        for _i in range(4):
+        # 2.0.5：两轮就够。一轮 15 秒内能凑十几首，原来硬跑四轮只是在给自己加等待
+        # 2.0.5：首轮挑 6 位歌手。首页同一位歌手最多占 2 个席位，
+        # 4 位最多只能铺 8 张卡，永远凑不满 12 张，必须从人头上补。
+        for _i in range(2):
             try:
-                prewarm_home(singers=4)
+                prewarm_home(singers=8 if _i == 0 else 4)
             except Exception:
                 pass
+            with HOME_LOCK:
+                if len(HOME_CACHE['tracks']) >= 24:
+                    break
 
     def _home_keeper():
         '''只在正在播放时补货；暂停就停手（v1.6 播放才更新）。'''

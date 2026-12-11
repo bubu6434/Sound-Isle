@@ -504,6 +504,19 @@ public class WebServer {
     }
 
     /** 补货：挑没搜过的歌手跑一轮，结果进缓存（按歌名+歌手去重） */
+    private static final String[] REC_BLOCK = {
+            "伴奏", "纯音乐", "纯享", "钢琴版", "钢琴曲", "演奏版", "轻音乐",
+            "无人声", "消音", "instrumental", "karaoke", "off vocal", "backing track"};
+
+    /** 2.0.6：伴奏、纯音乐这类不进首页推荐；搜索接口不受影响 */
+    private static boolean recBlocked(String name) {
+        if (name == null) return false;
+        String s = name.toLowerCase(Locale.US);
+        for (String kw : REC_BLOCK) {
+            if (s.contains(kw)) return true;
+        }
+        return false;
+    }
     private void homeFillAsync(final int wantSingers, final long timeoutSec) {
         Thread t = new Thread(new Runnable() {
             public void run() {
@@ -552,7 +565,10 @@ public class WebServer {
             }
 
             final List<Source> srcs = new ArrayList<Source>(sourceMap.values());
-            final List<Track> got = Collections.synchronizedList(new ArrayList<Track>());
+            final int startLen;
+            synchronized (HOME_LOCK) { startLen = HOME_CACHE.size(); }
+            /* 2.0.5：一轮凑够这么多首就收工，不再死等最慢的源 */
+            final int need = Math.max(8, 14 - startLen);
             final CountDownLatch latch = new CountDownLatch(chosen.size());
             for (int i = 0; i < chosen.size(); i++) {
                 final String kw = chosen.get(i)[0];
@@ -560,9 +576,25 @@ public class WebServer {
                 pool.execute(new Runnable() {
                     public void run() {
                         try {
-                            List<Track> list = src.search(kw, 6);
-                            if (list != null) {
-                                got.addAll(list.size() > 5 ? list.subList(0, 5) : list);
+                            List<Track> list = src.search(kw, 2);   /* 2.0.6：每位歌手只取 2 首，搜得快、歌手更分散 */
+                            if (list != null && !list.isEmpty()) {
+                                /* 2.0.5：拿到就写池子，谁先回来谁先上屏 */
+                                synchronized (HOME_LOCK) {
+                                    int n = 0;
+                                    for (Track t : list) {
+                                        if (n >= 2) break;   /* 2.0.6：首页同一歌手最多 2 席 */
+                                        String key = trackKey(t);
+                                        if (HOME_KEYS.contains(key)) continue;
+                                        HOME_KEYS.add(key);
+                                        if (recBlocked(t.songName)) continue;   /* 2.0.6：伴奏 / 纯音乐不进推荐 */
+                                        if (t.token == null || t.token.isEmpty()) register(t);
+                                        HOME_CACHE.add(t);
+                                        n++;
+                                    }
+                                    while (HOME_CACHE.size() > HOME_CAP) {
+                                        HOME_CACHE.remove(0);
+                                    }
+                                }
                             }
                         } catch (Exception ignored) {
                         } finally {
@@ -571,19 +603,15 @@ public class WebServer {
                     }
                 });
             }
-            latch.await(timeoutSec, TimeUnit.SECONDS);
-
-            synchronized (HOME_LOCK) {
-                for (Track t : got) {
-                    String key = trackKey(t);
-                    if (HOME_KEYS.contains(key)) continue;
-                    HOME_KEYS.add(key);
-                    if (t.token == null || t.token.isEmpty()) register(t);
-                    HOME_CACHE.add(t);
+            /* 2.0.5：只等到「够数」或「到点」，到点没回来的线程继续在后台补 */
+            long deadline = System.currentTimeMillis() + timeoutSec * 1000L;
+            while (System.currentTimeMillis() < deadline) {
+                boolean done;
+                synchronized (HOME_LOCK) {
+                    done = latch.getCount() == 0 || (HOME_CACHE.size() - startLen) >= need;
                 }
-                while (HOME_CACHE.size() > HOME_CAP) {
-                    HOME_CACHE.remove(0);
-                }
+                if (done) break;
+                Thread.sleep(100);
             }
         } catch (Exception ignored) {
         } finally {
@@ -598,11 +626,13 @@ public class WebServer {
         Thread t = new Thread(new Runnable() {
             public void run() {
                 try {
-                    homeFill(4, 18);
-                    Thread.sleep(2000);
-                    homeFill(3, 14);
-                    Thread.sleep(2000);
-                    homeFill(3, 14);
+                    /* 2.0.5：首轮 6 位歌手、15 秒封顶；够了就不跑第二轮 */
+                    homeFill(8, 15);   /* 2.0.6：首轮 8 位歌手，保证首屏歌手不扎堆 */
+                    Thread.sleep(1500);
+                    synchronized (HOME_LOCK) {
+                        if (HOME_CACHE.size() >= 24) return;
+                    }
+                    homeFill(4, 15);
                 } catch (Exception ignored) {
                 }
             }

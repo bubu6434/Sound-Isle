@@ -188,11 +188,15 @@ function sortSrcs(list) {
 let homeBusy = false;
 let homeAttempt = 0;
 let homePending = false;   // 忙的时候又点了「换一批」，等这次结束再补一次
+let homeLastLen = 0;       // 2.0.7：上一轮的卡数，用来判断"是不是还在长"
+let homeGrow = 0;          // 2.0.7：连续多少轮没新增
+
+const HOME_NEED = 12;      // 2.0.7：首屏目标卡数，不够就继续补
 
 async function loadHome(attempt, refresh) {
   if (homeBusy) { homePending = true; return; }   // 不丢点击，排队
   homeBusy = true;
-  if (!attempt) homeAttempt = 0;
+  if (!attempt) { homeAttempt = 0; homeLastLen = 0; homeGrow = 0; }
   $('#homeView').hidden = false;
   const btn = $('#refreshBtn');
   if (btn) btn.classList.add('busy');
@@ -208,20 +212,34 @@ async function loadHome(attempt, refresh) {
       homeOrder.forEach(id => entries.delete(id));   // 换一批：旧卡片连同缓存一起换掉
       homeOrder = [];
       homePayload = [];
+      homeLastLen = 0;
+      homeGrow = 0;
     }
-    ingestHome(data.daily || []);
+    // 2.0.7：只补"还没上屏的"和"还空着的位置"，保证首页始终是 12 张卡，
+    // 不会因为后端每次随机抽 12 首而在多轮轮询里越堆越多。
+    const have = new Set(homeOrder);
+    const fresh = (data.daily || []).filter(t => t && t.token && !have.has('h:' + t.token));
+    const room = Math.max(0, HOME_NEED - homeOrder.length);
+    ingestHome(fresh.slice(0, room));
     renderDaily();
     // 2.0.4：歌手歌单彻底和推荐解绑——推荐怎么换都不碰它，
     // 首页第一次出来时让它自己拉一批（之后只归 30 秒定时器和「换一批歌手」管）
     if (!plCur.length) refreshPlaylists(true);
-    const maxTry = data.warming ? 20 : 3;   // 后台还在铺缓存就多等几轮（约 50 秒）
-    if (!homeOrder.length && homeAttempt < maxTry) {
-      homeAttempt++;
-      if (!homeOrder.length && !$('#recGrid').querySelector('.skel-card')) {
-        $('#recGrid').innerHTML = Array.from({ length: 8 }, () => '<div class="skel-card"></div>').join('');
+    const maxTry = data.warming ? 20 : 6;
+    // 2.0.7：2.0.5 起后端是"边到边写"，第一轮非空响应可能只有两三首。
+    // 以前的条件是"有卡就停"，于是界面永远停在那两三首。
+    // 现在改成"卡数不足 12 就继续补"，补到够数、或连续 3 轮没新增且后台已收工才停。
+    if (homeOrder.length < HOME_NEED && homeAttempt < maxTry) {
+      homeGrow = (homeOrder.length > homeLastLen) ? 0 : homeGrow + 1;
+      homeLastLen = homeOrder.length;
+      if (homeGrow < 3 || data.warming) {
+        homeAttempt++;
+        if (!homeOrder.length && !$('#recGrid').querySelector('.skel-card')) {
+          $('#recGrid').innerHTML = Array.from({ length: 8 }, () => '<div class="skel-card"></div>').join('');
+        }
+        setTimeout(() => loadHome(homeAttempt), 1200);
+        return;
       }
-      setTimeout(() => loadHome(homeAttempt), 2400);
-      return;
     } else if (!homeOrder.length) {
       $('#recGrid').innerHTML = '<div class="rec-loading">推荐还在路上，稍等一下或点「换一批」重试</div>';
     }

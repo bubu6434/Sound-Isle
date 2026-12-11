@@ -1,6 +1,6 @@
-# 打包桌面版 exe（onedir），源码在 C 盘，成品输出到 D:\声屿\输出\dist\声屿 v2.0.4\声屿 v2.0.4.exe
+# 打包桌面版 exe（onedir），源码在 C 盘，成品输出到 D:\声屿\输出\dist\声屿 v2.0.7\声屿 v2.0.7.exe
 $ErrorActionPreference = 'Stop'
-$root = "$env:USERPROFILE\musicdl-web"   # 改成你自己的源码目录
+$root = 'C:\Users\MUYU\musicdl-web'
 $py = "$root\python\python.exe"
 $out = 'D:\声屿\输出\dist'
 
@@ -13,7 +13,7 @@ Copy-Item "$root\app\app.py" "$root\app\soundtrack_app.py" -Force
 Write-Host "synced app.py -> soundtrack_app.py"
 
 & $py -m PyInstaller --noconfirm --clean --noupx --onedir --windowed `
-  --name "声屿 v2.0.4" `
+  --name "声屿 v2.0.7" `
   --icon "$root\icon.ico" `
   --distpath $out --workpath "$root\build" --specpath "$root\build" `
   --add-data "$root\app\soundtrack_app.py;." `
@@ -25,7 +25,7 @@ Write-Host "synced app.py -> soundtrack_app.py"
   "$root\desktop_app.py"
 if ($LASTEXITCODE -ne 0) { throw "pyinstaller failed ($LASTEXITCODE)" }
 
-$exe = Join-Path $out '声屿 v2.0.4\声屿 v2.0.4.exe'
+$exe = Join-Path $out '声屿 v2.0.7\声屿 v2.0.7.exe'
 if (-not (Test-Path $exe)) { throw "exe not found: $exe" }
 $size = (Get-ChildItem (Split-Path $exe) -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
 Write-Host ("DONE {0}  total {1:N1} MB" -f $exe, $size)
